@@ -1,0 +1,78 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PatientsService = void 0;
+const common_1 = require("@nestjs/common");
+const prisma_service_1 = require("../prisma/prisma.service");
+let PatientsService = class PatientsService {
+    prisma;
+    constructor(prisma) {
+        this.prisma = prisma;
+    }
+    async findAll(currentUser) {
+        if (currentUser.role === 'DOCTOR') {
+            if (!currentUser.phcId) {
+                return [];
+            }
+            return this.prisma.patient.findMany({
+                where: {
+                    screenings: {
+                        some: {
+                            phcId: currentUser.phcId,
+                        },
+                    },
+                },
+                orderBy: { createdAt: 'desc' },
+            });
+        }
+        return this.prisma.patient.findMany({
+            orderBy: { createdAt: 'desc' },
+        });
+    }
+    async findOne(id, currentUser) {
+        const patient = await this.prisma.patient.findUnique({
+            where: { id },
+            include: {
+                screenings: {
+                    orderBy: { createdAt: 'desc' },
+                },
+            },
+        });
+        if (!patient) {
+            throw new common_1.NotFoundException('Patient not found');
+        }
+        if (currentUser.role === 'DOCTOR') {
+            const hasAccess = patient.screenings.some(s => s.phcId === currentUser.phcId);
+            if (!hasAccess) {
+                throw new common_1.NotFoundException('Patient not found in your PHC center');
+            }
+        }
+        return patient;
+    }
+    async create(createPatientDto) {
+        return this.prisma.patient.create({
+            data: createPatientDto,
+        });
+    }
+    async update(id, updatePatientDto, currentUser) {
+        await this.findOne(id, currentUser);
+        return this.prisma.patient.update({
+            where: { id },
+            data: updatePatientDto,
+        });
+    }
+};
+exports.PatientsService = PatientsService;
+exports.PatientsService = PatientsService = __decorate([
+    (0, common_1.Injectable)(),
+    __metadata("design:paramtypes", [prisma_service_1.PrismaService])
+], PatientsService);
+//# sourceMappingURL=patients.service.js.map
